@@ -1,92 +1,74 @@
 package it.rubrica.service;
 
 import it.rubrica.model.Persona;
-import java.io.*;
+import it.rubrica.repository.PersonaRepository;
 import java.util.*;
 
 /**
  * GestoreContatti si occupa della logica di business relativa alla gestione dei contatti.
- * Gestisce l'elenco dei contatti e la loro persistenza su file.
  */
 public class GestoreContatti {
-    private final Vector<Persona> contatti;
+    private final List<Persona> contatti;
+    private final PersonaRepository repository;
 
     /**
-     * Crea un nuovo GestoreContatti con un elenco di contatti vuoto.
-     */
-    public GestoreContatti() {
-        this.contatti = new Vector<>();
-    }
-
-    /**
-     * Carica i contatti da un file specificato.
+     * Crea un nuovo GestoreContatti con repository.
      * 
-     * @param filePath il percorso del file da cui caricare i dati
+     * @param repository il repository da utilizzare per la persistenza
      */
-    public void caricaDaFile(String filePath) {
-        File file = new File(filePath);
-        if (!file.exists()) {
-            return;
-        }
-
-        try (Scanner scanner = new Scanner(file)) {
-            contatti.clear();
-            while (scanner.hasNextLine()) {
-                String line = scanner.nextLine();
-                // Salta le righe vuote per evitare errori di parsing
-                if (line.trim().isEmpty()) {
-                    continue;
-                }
-                // Suddivide la riga in base al separatore ';'
-                String[] parts = line.split(";");
-                if (parts.length == 5) {
-                    try {
-                        String nome = parts[0];
-                        String cognome = parts[1];
-                        String indirizzo = parts[2];
-                        String telefono = parts[3];
-                        int eta = Integer.parseInt(parts[4]);
-                        contatti.add(new Persona(nome, cognome, indirizzo, telefono, eta));
-                    } catch (NumberFormatException e) {
-                        System.err.println("Errore nel parsing dell'età: " + e.getMessage());
-                    }
-                }
-            }
-        } catch (FileNotFoundException e) {
-            System.err.println("File non trovato: " + e.getMessage());
-        }
+    public GestoreContatti(PersonaRepository repository) {
+        this.repository = repository;
+        this.contatti = new ArrayList<>();
     }
 
     /**
-     * Salva l'elenco corrente dei contatti su un file.
+     * Carica i contatti dal repository.
      * 
-     * @param filePath il percorso del file dove salvare i dati
+     * @throws Exception in caso di errore durante il caricamento
      */
-    public void salvaSuFile(String filePath) {
-        try (PrintStream ps = new PrintStream(filePath)) {
-            contatti.forEach(p -> ps.println(p.toFileString()));
-        } catch (FileNotFoundException e) {
-            System.err.println("Errore nel salvataggio: " + e.getMessage());
-        }
+    public void caricaContatti() throws Exception {
+        List<Persona> caricati = repository.findAll();
+        contatti.clear();
+        contatti.addAll(caricati);
     }
 
     /**
-     * Aggiunge una nuova persona all'elenco dei contatti.
+     * Aggiunge una nuova persona al repository e alla lista in memoria.
      * 
      * @param p la persona da aggiungere
+     * @throws Exception in caso di errore durante il salvataggio
      */
-    public void aggiungiPersona(Persona p) {
-        contatti.add(p);
+    public void aggiungiPersona(Persona p) throws Exception {
+        repository.save(p);
+        // Per semplicità e coerenza con l'ID generato dal DB, ricarichiamo tutto
+        caricaContatti();
     }
 
     /**
-     * Elimina una persona dall'elenco in base al suo indice.
+     * Elimina una persona dalla lista e dal repository.
      * 
-     * @param index l'indice della persona da eliminare
+     * @param index l'indice della persona nella lista in memoria
+     * @throws Exception in caso di errore durante l'eliminazione
      */
-    public void eliminaPersona(int index) {
+    public void eliminaPersona(int index) throws Exception {
         if (index >= 0 && index < contatti.size()) {
+            Persona p = contatti.get(index);
+            repository.delete(p);
             contatti.remove(index);
+        }
+    }
+
+    /**
+     * Modifica una persona esistente nel repository e nella lista in memoria.
+     * 
+     * @param index l'indice della persona da modificare
+     * @param p la persona con i dati aggiornati
+     * @throws Exception in caso di errore durante la modifica
+     */
+    public void modificaPersona(int index, Persona p) throws Exception {
+        if (index >= 0 && index < contatti.size()) {
+            repository.update(p);
+            contatti.set(index, p);
         }
     }
 
@@ -104,23 +86,11 @@ public class GestoreContatti {
     }
 
     /**
-     * Modifica una persona esistente nell'elenco.
-     * 
-     * @param index l'indice della persona da modificare
-     * @param p l'istanza della persona con i dati aggiornati
-     */
-    public void modificaPersona(int index, Persona p) {
-        if (index >= 0 && index < contatti.size()) {
-            contatti.set(index, p);
-        }
-    }
-
-    /**
      * Restituisce l'elenco completo dei contatti.
      * 
-     * @return un Vector contenente tutte le persone registrate
+     * @return una lista contenente tutte le persone registrate
      */
-    public Vector<Persona> getContatti() {
-        return contatti;
+    public List<Persona> getContatti() {
+        return Collections.unmodifiableList(contatti);
     }
 }

@@ -20,6 +20,7 @@ public class EditorPersonaDialog extends JDialog {
     private JButton btnAnnulla;
 
     private boolean saved = false;
+    private Integer originalId = null;
 
     /**
      * Crea la finestra di dialogo per l'inserimento o la modifica.
@@ -85,6 +86,7 @@ public class EditorPersonaDialog extends JDialog {
 
         // Pre-compilazione (se stiamo modificando una persona esistente nella rubrica)
         if (persona != null) {
+            this.originalId = persona.getId();
             txtNome.setText(persona.getNome());
             txtCognome.setText(persona.getCognome());
             txtIndirizzo.setText(persona.getIndirizzo());
@@ -152,7 +154,10 @@ public class EditorPersonaDialog extends JDialog {
             throw new ValidationException("Il campo Telefono è obbligatorio.");
         }
 
-        // Campi opzionali (l'indirizzo può essere vuoto)
+        // Se stiamo modificando, restituiamo la persona con il suo ID originale
+        if (originalId != null) {
+            return new Persona(originalId, nome, cognome, indirizzo, telefono, eta);
+        }
         return new Persona(nome, cognome, indirizzo, telefono, eta);
     }
 

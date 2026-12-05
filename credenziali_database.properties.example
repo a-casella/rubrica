@@ -1,0 +1,7 @@
+# Configurazione Database Rubrica
+# Inserire i dati del proprio server MySQL
+
+db.user=root
+db.password=password_qui
+db.host=localhost
+db.port=3306

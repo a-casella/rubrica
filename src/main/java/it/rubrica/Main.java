@@ -1,113 +1,115 @@
 package it.rubrica;
 
-import it.rubrica.exception.ValidationException;
+import it.rubrica.config.ConfigLoader;
+import it.rubrica.config.SimpleDataSource;
 import it.rubrica.model.Persona;
+import it.rubrica.repository.JdbcPersonaRepository;
+import it.rubrica.repository.PersonaRepository;
 import it.rubrica.service.GestoreContatti;
 import it.rubrica.view.EditorPersonaDialog;
 import it.rubrica.view.MainFrame;
 
+import javax.sql.DataSource;
 import javax.swing.*;
+import java.util.Properties;
 
 /**
  * Classe principale e punto d'ingresso dell'applicazione Rubrica.
- * Inizializza il servizio che gestisce i contatti, carica i dati e avvia l'interfaccia grafica.
+ * Inizializza il repository JDBC, il servizio e avvia l'interfaccia grafica.
  */
 public class Main {
+
+    private static final String CONFIG_FILE = "credenziali_database.properties";
+
     /**
      * Metodo main che avvia l'applicazione.
      * 
      * @param args argomenti passati alla riga di comando (non utilizzati)
      */
     public static void main(String[] args) {
-        // Inizializzazione del servizio
-        GestoreContatti gestore = new GestoreContatti();
-        
-        // Caricamento dati iniziali all'avvio come da requisito
-        gestore.caricaDaFile("informazioni.txt");
+        try {
+            // 1. Caricamento configurazione database dal file esterno
+            Properties props = ConfigLoader.loadProperties(CONFIG_FILE);
 
-        // Lancio della GUI sul thread corretto (Event Dispatch Thread)
-        SwingUtilities.invokeLater(() -> {
-            MainFrame frame = new MainFrame(gestore);
+            // 2. Inizializzazione DataSource e Repository
+            DataSource dataSource = new SimpleDataSource(props);
+            PersonaRepository repository = new JdbcPersonaRepository(dataSource);
 
-            // Implementazione funzione "Nuovo"
-            frame.setNuovoActionListener(e -> {
-                EditorPersonaDialog dialog = new EditorPersonaDialog(frame, null);
-                dialog.setVisible(true);
-                if (dialog.wasSaved()) {
-                    try {
-                        Persona p = dialog.getPersona();
-                        gestore.aggiungiPersona(p);
-                        saveFileAsync(gestore, frame);
-                    } catch (ValidationException ex) {
-                        JOptionPane.showMessageDialog(frame, ex.getMessage(), "Errore Validazione", JOptionPane.ERROR_MESSAGE);
-                    }
-                }
-            });
+            // 3. Inizializzazione del servizio
+            GestoreContatti gestore = new GestoreContatti(repository);
+            
+            // 4. Caricamento dati iniziali
+            gestore.caricaContatti();
 
-            // Implementazione funzione "Modifica"
-            frame.setModificaActionListener(e -> {
-                int row = frame.getSelectedRow();
-                if (row == -1) {
-                    JOptionPane.showMessageDialog(frame, "Per modificare è necessario selezionare prima una persona.", "Errore", JOptionPane.WARNING_MESSAGE);
-                } else {
-                    Persona pOriginale = gestore.getPersona(row);
-                    EditorPersonaDialog dialog = new EditorPersonaDialog(frame, pOriginale);
+            // 5. Lancio della GUI
+            SwingUtilities.invokeLater(() -> {
+                MainFrame frame = new MainFrame(gestore);
+
+                // Implementazione funzione "Nuovo"
+                frame.setNuovoActionListener(e -> {
+                    EditorPersonaDialog dialog = new EditorPersonaDialog(frame, null);
                     dialog.setVisible(true);
                     if (dialog.wasSaved()) {
                         try {
-                            Persona pModificato = dialog.getPersona();
-                            gestore.modificaPersona(row, pModificato);
-                            saveFileAsync(gestore, frame);
-                        } catch (ValidationException ex) {
-                            JOptionPane.showMessageDialog(frame, ex.getMessage(), "Errore Validazione", JOptionPane.ERROR_MESSAGE);
+                            Persona p = dialog.getPersona();
+                            gestore.aggiungiPersona(p);
+                            frame.aggiornaTabella();
+                        } catch (Exception ex) {
+                            JOptionPane.showMessageDialog(frame, ex.getMessage(), "Errore", JOptionPane.ERROR_MESSAGE);
                         }
                     }
-                }
-            });
+                });
 
-            // Implementazione funzione "Elimina"
-            frame.setEliminaActionListener(e -> {
-                int row = frame.getSelectedRow();
-                if (row == -1) {
-                    JOptionPane.showMessageDialog(frame, "Per eliminare è necessario selezionare prima una persona.", "Errore", JOptionPane.WARNING_MESSAGE);
-                } else {
-                    Persona p = gestore.getPersona(row);
-                    int confirm = JOptionPane.showConfirmDialog(frame, 
-                        "Eliminare la persona " + p.getNome() + " " + p.getCognome() + "?", 
-                        "Conferma Eliminazione", 
-                        JOptionPane.YES_NO_OPTION);
-                    
-                    if (confirm == JOptionPane.YES_OPTION) {
-                        gestore.eliminaPersona(row);
-                        saveFileAsync(gestore, frame);
+                // Implementazione funzione "Modifica"
+                frame.setModificaActionListener(e -> {
+                    int row = frame.getSelectedRow();
+                    if (row == -1) {
+                        JOptionPane.showMessageDialog(frame, "Per modificare è necessario selezionare prima una persona.", "Errore", JOptionPane.WARNING_MESSAGE);
+                    } else {
+                        Persona pOriginale = gestore.getPersona(row);
+                        EditorPersonaDialog dialog = new EditorPersonaDialog(frame, pOriginale);
+                        dialog.setVisible(true);
+                        if (dialog.wasSaved()) {
+                            try {
+                                Persona pModificato = dialog.getPersona();
+                                gestore.modificaPersona(row, pModificato);
+                                frame.aggiornaTabella();
+                            } catch (Exception ex) {
+                                JOptionPane.showMessageDialog(frame, ex.getMessage(), "Errore", JOptionPane.ERROR_MESSAGE);
+                            }
+                        }
                     }
-                }
+                });
+
+                // Implementazione funzione "Elimina"
+                frame.setEliminaActionListener(e -> {
+                    int row = frame.getSelectedRow();
+                    if (row == -1) {
+                        JOptionPane.showMessageDialog(frame, "Per eliminare è necessario selezionare prima una persona.", "Errore", JOptionPane.WARNING_MESSAGE);
+                    } else {
+                        Persona p = gestore.getPersona(row);
+                        int confirm = JOptionPane.showConfirmDialog(frame, 
+                            "Eliminare la persona " + p.getNome() + " " + p.getCognome() + "?", 
+                            "Conferma Eliminazione", 
+                            JOptionPane.YES_NO_OPTION);
+                        
+                        if (confirm == JOptionPane.YES_OPTION) {
+                            try {
+                                gestore.eliminaPersona(row);
+                                frame.aggiornaTabella();
+                            } catch (Exception ex) {
+                                JOptionPane.showMessageDialog(frame, ex.getMessage(), "Errore", JOptionPane.ERROR_MESSAGE);
+                            }
+                        }
+                    }
+                });
+
+                frame.setVisible(true);
             });
 
-            frame.setVisible(true);
-        });
-    }
-
-    /**
-     * Esegue il salvataggio dei dati in un thread separato per non bloccare la GUI.
-     * 
-     * @param gestore l'istanza del servizio da utilizzare per il salvataggio
-     * @param frame il frame principale per aggiornare la tabella al termine
-     */
-    private static void saveFileAsync(GestoreContatti gestore, MainFrame frame) {
-        // Utilizzo di SwingWorker per eseguire il salvataggio in un thread separato
-        // e mantenere la GUI reattiva durante l'operazione di I/O
-        new SwingWorker<Void, Void>() {
-            @Override
-            protected Void doInBackground() {
-                gestore.salvaSuFile("informazioni.txt");
-                return null;
-            }
-
-            @Override
-            protected void done() {
-                frame.aggiornaTabella();
-            }
-        }.execute();
+        } catch (Exception e) {
+            e.printStackTrace();
+            System.err.println("Errore fatale durante l'avvio dell'applicazione: " + e.getMessage());
+        }
     }
 }
