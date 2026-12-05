@@ -33,9 +33,11 @@ public class EditorPersonaDialog extends JDialog {
         setTitle(persona == null ? "Nuova Persona" : "Modifica Persona");
         setSize(300, 350);
         setLocationRelativeTo(parent);
-        setLayout(new GridBagLayout());
+        setLayout(new BorderLayout());
         setResizable(false);
 
+        // Pannello con i campi di input con GridBagLayout per allineamento preciso
+        JPanel formPanel = new JPanel(new GridBagLayout());
         GridBagConstraints gbc = new GridBagConstraints();
         gbc.insets = new Insets(5, 5, 5, 5);
         gbc.fill = GridBagConstraints.HORIZONTAL;
@@ -44,43 +46,42 @@ public class EditorPersonaDialog extends JDialog {
 
         // Nome
         gbc.gridx = 0; gbc.gridy = row; gbc.gridwidth = 1;
-        add(new JLabel("Nome:"), gbc);
+        formPanel.add(new JLabel("Nome:"), gbc);
         gbc.gridx = 1;
         txtNome = new JTextField(15);
-        add(txtNome, gbc);
+        formPanel.add(txtNome, gbc);
         row++;
 
         // Cognome
         gbc.gridx = 0; gbc.gridy = row; gbc.gridwidth = 1;
-        add(new JLabel("Cognome:"), gbc);
+        formPanel.add(new JLabel("Cognome:"), gbc);
         gbc.gridx = 1;
         txtCognome = new JTextField(15);
-        add(txtCognome, gbc);
+        formPanel.add(txtCognome, gbc);
         row++;
 
         // Indirizzo
         gbc.gridx = 0; gbc.gridy = row; gbc.gridwidth = 1;
-        add(new JLabel("Indirizzo:"), gbc);
+        formPanel.add(new JLabel("Indirizzo:"), gbc);
         gbc.gridx = 1;
         txtIndirizzo = new JTextField(15);
-        add(txtIndirizzo, gbc);
+        formPanel.add(txtIndirizzo, gbc);
         row++;
 
         // Telefono
         gbc.gridx = 0; gbc.gridy = row; gbc.gridwidth = 1;
-        add(new JLabel("Telefono:"), gbc);
+        formPanel.add(new JLabel("Telefono:"), gbc);
         gbc.gridx = 1;
         txtTelefono = new JTextField(15);
-        add(txtTelefono, gbc);
+        formPanel.add(txtTelefono, gbc);
         row++;
 
         // Età
         gbc.gridx = 0; gbc.gridy = row; gbc.gridwidth = 1;
-        add(new JLabel("Età:"), gbc);
+        formPanel.add(new JLabel("Età:"), gbc);
         gbc.gridx = 1;
         spnEta = new JSpinner(new SpinnerNumberModel(0, 0, 150, 1));
-        add(spnEta, gbc);
-        row++;
+        formPanel.add(spnEta, gbc);
 
         // Pre-compilazione (se stiamo modificando una persona esistente nella rubrica)
         if (persona != null) {
@@ -91,17 +92,30 @@ public class EditorPersonaDialog extends JDialog {
             spnEta.setValue(persona.getEta());
         }
 
-        // Bottoni
-        JPanel panelBottoni = new JPanel(new FlowLayout(FlowLayout.RIGHT));
+        add(formPanel, BorderLayout.CENTER);
+
+        JToolBar toolBar = new JToolBar();
+        // Impedisce di trascinare la toolbar
+        toolBar.setFloatable(false);
         btnSalva = new JButton("Salva");
         btnAnnulla = new JButton("Annulla");
-        panelBottoni.add(btnSalva);
-        panelBottoni.add(btnAnnulla);
 
-        gbc.gridx = 0;
-        gbc.gridy = row++;
-        gbc.gridwidth = 2;
-        add(panelBottoni, gbc);
+        // Caricamento icone
+        try {
+            // Per btnSalva
+            java.net.URL urlSave = getClass().getResource("/icons/save.png");
+            if (urlSave != null) btnSalva.setIcon(new ImageIcon(urlSave));
+
+            // Per btnAnnulla
+            java.net.URL urlCancel = getClass().getResource("/icons/cancel.png");
+            if (urlCancel != null) btnAnnulla.setIcon(new ImageIcon(urlCancel));
+        } catch (Exception e) {
+            System.err.println("Errore nel caricamento delle icone: " + e.getMessage());
+        }
+
+        toolBar.add(btnSalva);
+        toolBar.add(btnAnnulla);
+        add(toolBar, BorderLayout.NORTH);
 
         // Listener per i bottoni
         btnSalva.addActionListener(e -> {

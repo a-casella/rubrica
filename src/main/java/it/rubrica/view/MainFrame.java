@@ -1,6 +1,5 @@
 package it.rubrica.view;
 
-import it.rubrica.model.Persona;
 import it.rubrica.service.GestoreContatti;
 
 import javax.swing.*;
@@ -46,16 +45,35 @@ public class MainFrame extends JFrame {
         JScrollPane scrollPane = new JScrollPane(tabella);
         add(scrollPane, BorderLayout.CENTER);
 
-        // Pannello bottoni
-        JPanel panelBottoni = new JPanel(new FlowLayout(FlowLayout.CENTER));
+        JToolBar toolBar = new JToolBar();
+        // Impedisce di trascinare la toolbar
+        toolBar.setFloatable(false);
         btnNuovo = new JButton("Nuovo");
         btnModifica = new JButton("Modifica");
         btnElimina = new JButton("Elimina");
 
-        panelBottoni.add(btnNuovo);
-        panelBottoni.add(btnModifica);
-        panelBottoni.add(btnElimina);
-        add(panelBottoni, BorderLayout.SOUTH);
+        // Caricamento icone
+        try {
+            // Per btnNuovo
+            java.net.URL urlAdd = getClass().getResource("/icons/add.png");
+            if (urlAdd != null) btnNuovo.setIcon(new ImageIcon(urlAdd));
+
+            // Per btnModifica
+            java.net.URL urlEdit = getClass().getResource("/icons/edit.png");
+            if (urlEdit != null) btnModifica.setIcon(new ImageIcon(urlEdit));
+
+            // Per btnElimina
+            java.net.URL urlDelete = getClass().getResource("/icons/delete.png");
+            if (urlDelete != null) btnElimina.setIcon(new ImageIcon(urlDelete));
+            
+        } catch (Exception e) {
+            System.err.println("Errore nel caricamento delle icone: " + e.getMessage());
+        }
+
+        toolBar.add(btnNuovo);
+        toolBar.add(btnModifica);
+        toolBar.add(btnElimina);
+        add(toolBar, BorderLayout.NORTH);
 
         // Caricamento dati iniziale
         aggiornaTabella();
